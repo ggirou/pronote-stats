@@ -10,7 +10,6 @@ description: Maintain the raw Pronote console extractor and its local statistics
 - The extractor makes three consultation requests sequentially and downloads a JSON containing request metadata, raw timetable/replacement/homework responses, and the school-calendar payload. It does not filter records or calculate statistics.
 - dashboard.html, dashboard.css, and dashboard.js form a dependency-free local dashboard. The user opens dashboard.html and selects the downloaded JSON. All calculations run in the page; no data is sent to a server.
 - dashboard.js accepts the current raw-extraction schema and the earlier schema with donneesBrutes arrays. Keep compatibility when practical.
-- pronote-extract.js remains a separate opt-in diagnostic limited to one PageEmploiDuTemps request. Do not mix it with the extractor.
 
 ## Observed application flows
 - The authenticated page exposes require, GParametres, GEtatUtilisateur, and IE.Cycles.
@@ -27,8 +26,11 @@ description: Maintain the raw Pronote console extractor and its local statistics
 - Compare theoretical hours only for complete Monday-Friday weeks fully in range and not overlapping vacations.
 - Ignore vacation ranges when identifying weekday holiday closures. Estimate affected lessons from the same weekday and same cycle parity; parity handles every-other-week classes. Show reference dates and confidence rather than inventing missing hours.
 - Grade 6 weekly baseline supplied by the user: French 4.5 h, Math 4.5 h, History-Geography-EMC 3 h, LV1 4 h, Visual arts 1 h, Music 1 h, PE 4 h, Biology 1.5 h, Physics-Chemistry 1.5 h. Total 25 h. Count Devoirs faits as actual hours only.
+- Treat known labels and spelling variants for these baseline subjects as the same official subject. ENS. MORAL & CIVIQUE is EMC. Other labels, including support classes, study hall, and CDI, are outside this project's official-subject reference. Decode HTML ampersand entities in subject labels before matching or displaying them.
 - Absence/cancellation and replacement are distinct. EDT hours are scheduled hours, not proof of attendance.
-- Dashboard date, subject, and text filters must affect relevant summaries/tables. Tables should show a concise set of useful fields while raw source JSON remains unchanged.
+- Display scheduled hours, theoretical reference, and canceled hours as separate labeled values.
+- The default program filter shows official subjects; users can switch to out-of-program subjects or all subjects. Subject and EDT-status filters support multiple selections. Date, program, subject, status, and text filters must affect the relevant summaries and tables.
+- Tables support sorting by column. The homework chart is filter-aware and can group due dates by weekday or subject. Keep the homework table concise and omit completion state.
 
 ## Data handling and live tests
 - Preserve unknown response fields in the raw export. Remove only app-internal non-JSON structures and authentication secrets required to serialize safely.

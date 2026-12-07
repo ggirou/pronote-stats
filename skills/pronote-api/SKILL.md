@@ -1,11 +1,11 @@
 ---
 name: pronote-api
-description: Work with the authenticated Pronote appelfonction API using the request and response format supplied for this repository.
+description: Analyze the observed Pronote appelfonction API format and maintain consultation calls in the local console extractor.
 ---
 
 # Pronote API notes
 
-Use this skill when changing the console diagnostic or analyzing the supplied Pronote PageEmploiDuTemps API exchange.
+Use this skill when changing Pronote request handling in the console extractor or analyzing the supplied PageEmploiDuTemps API exchange.
 
 ## Observed request shape
 
@@ -24,9 +24,9 @@ The response envelope uses id, session, no, and dataSec. The timetable is at dat
 
 ## Session safety
 
-The user reported that the earlier script disconnected their Pronote session. The exact server-side cause is not established. Keep diagnostics opt-in, same-origin, read-only, sequential, and limited to the requested call. Do not call login/authentication operations, repeat initialization calls, run multiple requests concurrently, or assume a test cannot affect the live session. Never test against the live account unless the user explicitly asks for a live test.
+The user reported that an earlier script disconnected their Pronote session. The exact server-side cause is not established. Keep live consultations opt-in, same-origin, read-only, and sequential. Do not call login/authentication operations, repeat initialization calls, run multiple requests concurrently, or assume a live request cannot affect the session. Never send live requests unless the user explicitly asks for them in the current turn.
 
-pronote-extract.js defines window.testPronoteWeek but does not invoke it. It makes one PageEmploiDuTemps POST only when called, does not navigate the UI, requires a fresh 32-character hexadecimal no from Pronote, and returns both a success summary and raw response. Do not generate or silently reuse a no, and do not add a retry loop.
+The local extractor invokes the application consultation classes only after the user explicitly calls its exported function. Keep its three consultations sequential, and do not generate, persist, or silently reuse request values. Do not add a retry loop.
 
 ## Data handling
 
