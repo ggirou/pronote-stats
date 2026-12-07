@@ -17,7 +17,12 @@ Un résultat réussi contient ok: true, le nombre de cours et la réponse brute.
 
 Le test utilise l'API interne de Pronote et ne peut pas garantir le comportement du serveur sur chaque compte. Il ne faut pas fournir un identifiant no déjà utilisé ni partager les paramètres de session.
 
-## Period export
-pronote-extracteur-console.js is separate from the pronote-extract.js API diagnostic. Paste it in the authenticated Pronote tab console; it defines window.extractPronoteData without an immediate request. Start explicitly with await window.extractPronoteData(). The downloaded JSON contains personal school data: keep it local and do not commit it.
 
-Read skills/pronote-console-extractor/SKILL.md and references/reverse-engineering.md before changes. Requests are sequential, but session stability cannot be guaranteed.
+## Flux extraction et analyse
+1. Dans la console de l’onglet Pronote authentifié, colle pronote-extracteur-console.js puis lance await window.extractPronoteData(). Le script ne calcule aucune statistique : il télécharge les réponses brutes et le calendrier scolaire dans un JSON.
+2. Ouvre dashboard.html dans Firefox et sélectionne ce fichier JSON. Les statistiques sont calculées localement, sans dépendance ni requête réseau.
+3. Utilise les filtres de dates, matière et recherche, puis les onglets Statistiques, Cours, Devoirs et Remplacements.
+
+Le dashboard accepte aussi les anciens exports contenant donneesBrutes. Les fichiers JSON contiennent des données scolaires personnelles : garde-les localement et ne les committe pas.
+
+Le diagnostic séparé pronote-extract.js reste limité à un appel EDT manuel. Lire skills/pronote-console-extractor/SKILL.md et references/reverse-engineering.md avant de modifier le format ou les calculs. Les essais live nécessitent une demande explicite dans le tour courant.

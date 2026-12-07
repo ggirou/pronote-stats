@@ -1,25 +1,21 @@
 # Pronote reverse engineering notes
 
-## Observed session
-The authenticated Firefox tab exposed the application modules listed in skills/pronote-console-extractor/SKILL.md. Test requests confirmed the response and callback shapes documented there. Account-specific course/task counts and records are intentionally not retained here because they are personal school data.
+## Observed request classes
+The authenticated Firefox page exposes require, GParametres, GEtatUtilisateur, and IE.Cycles. The supported extraction path uses application consultation classes rather than hand-built authentication payloads.
+- Timetable: ObjetRequetePageEmploiDuTemps; explicit dateDebut/dateFin use typed date values {_T:7,V:"DD/MM/YYYY"}. Raw ListeCours is an array. Parsed listeCours contains deserialized objects. Each duree unit represents a 30-minute slot.
+- Replacements: ObjetRequetePageRemplacements with table tab 119 and a TypeDomaine. Its callback supplies uncovered hours, covered hours, and an event list; event fields include date, times, duration, subject, professors, and replacement list.
+- Homework: ObjetRequetePageCahierDeTexte with a cycle domain. Response list is ListeTravauxAFaire. Due date is PourLe and assigned date is DonneLe.
+- Cycles: create TypeDomaine via GEtatUtilisateur.DomaineSelectionne.constructor(), mark an inclusive cycle range with setValeur, and derive cycles with IE.Cycles.cycleDeLaDate.
+- Calendar: GParametres.listeJoursFeries.ListeElements has labels and date spans, including vacation periods. Convert ISO timestamps to local dates. Exclude vacation spans from holiday calculations.
 
-## Behaviors and pitfalls
-- Annual timetable mode did not guarantee the full school year; prefer explicit dateDebut and dateFin.
-- Timetable response includes raw array ListeCours and interpreted list listeCours. Parsed lessons expose subject, date, place, duration, and estAnnule.
-- An absent/cancelled timetable entry alone does not say whether a lesson was covered; the Replacements page has an event and its replacement list.
-- Replacements genreOnglet=119 is table mode for a cycle domain. Grid mode 118 expects a week number and does not behave the same way with a domain.
-- Homework domain filters due dates, not assigned dates. Filter locally on PourLe and retain DonneLe for delay calculations.
-- GParametres.listeJoursFeries also contains entries named Vacances. Exclude those ranges before identifying holidays and skip weeks overlapping vacation.
-- Pronote timestamps can be ISO UTC; convert to local dates before weekday/date comparisons.
-- Timetable may alternate weekly. Compare same weekday and same cycle parity around a holiday; expose reference dates and flag small samples.
+## Data and analysis
+- The console extractor asks for inclusive dates, requests EDT context up to six weeks around the selected period, queries replacements/homework by cycles, then exports the three unfiltered response payloads and calendar as JSON. Context weeks support alternating-week holiday analysis.
+- Statistics now belong only in the local dashboard. It filters raw records by the selected dates and uses complete Monday-Friday weeks outside vacation for the theoretical baseline.
+- Holiday impact is based on the normal timetable for the same weekday and cycle parity; the dashboard shows the example dates and confidence.
+- The dashboard supports the new rawResponses format and previous donneesBrutes exports. It displays KPI cards and charts first, followed by filterable course, homework, and replacement tables.
 
-## Baseline
-Compare only complete Monday-Friday weeks fully in range and outside vacation. Grade 6 baseline is 25 h/week. The user-provided per-subject split is in the skill. Subtract holiday-affected hours by subject only for a holiday inside a compared week.
+## User-selected reference
+Grade 6 benchmark per full school week: French 4.5 h; Math 4.5 h; History-Geography-EMC 3 h; LV1 4 h; visual arts 1 h; music 1 h; PE 4 h; Biology 1.5 h; Physics-Chemistry 1.5 h. Total 25 h. Devoirs faits is counted as actual hours only. These subject allocations are user-provided; the official curriculum aggregates the two science subjects.
 
-## Project artifacts
-- pronote-extract.js: separate manual one-request diagnostic using the raw exchange supplied by the user.
-- pronote-extracteur-console.js: period extractor using application request classes; explicit call await window.extractPronoteData(); local JSON export.
-- skills/pronote-api/SKILL.md: supplied raw exchange format and precautions.
-- skills/pronote-console-extractor/SKILL.md: extractor contract and maintenance rules.
-
-Existing examples are not reproduced here. Review for real session values before sharing or committing them.
+## Safety
+A previous multi-request script was followed by a logout, cause unknown. Keep all calls sequential and opt-in. Do not test against the live session without explicit authorization in the current turn. Do not store account-specific counts, records, credentials, cookies, session no values, resource IDs, or downloaded JSON in repository notes.

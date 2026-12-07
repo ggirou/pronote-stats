@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10233f">
+  <title>Pronote — tableau de bord</title>
+  <link rel="stylesheet" href="dashboard.css">
+  <script src="dashboard.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-mark" aria-hidden="true">P</div>
+    <div>
+      <p class="eyebrow">ANALYSE LOCALE</p>
+      <h1>Tableau de bord Pronote</h1>
+    </div>
+    <span class="privacy"><span class="privacy-dot"></span> Vos données restent dans ce navigateur</span>
+  </header>
+
+  <main class="shell">
+    <section class="load-panel" id="drop-zone" aria-label="Charger une extraction Pronote">
+      <div class="load-icon" aria-hidden="true">↥</div>
+      <div class="load-copy">
+        <h2>Ouvrir une extraction</h2>
+        <p>Choisissez le fichier JSON téléchargé depuis Pronote. Rien n’est envoyé sur Internet.</p>
+        <div class="load-actions">
+          <button class="button button-primary" id="choose-file" type="button">Choisir un fichier JSON</button>
+          <span class="file-label" id="file-label">Aucun fichier chargé</span>
+        </div>
+      </div>
+      <input id="file-input" type="file" accept=".json,application/json" hidden>
+      <div class="drop-hint">ou déposez le JSON ici</div>
+    </section>
+
+    <div class="notice notice-error" id="error-message" role="alert" hidden></div>
+
+    <section id="dashboard" hidden>
+      <div class="period-row">
+        <div>
+          <p class="eyebrow">VOTRE PÉRIODE</p>
+          <h2 id="period-title">—</h2>
+          <p class="subtle" id="school-label"></p>
+        </div>
+        <button class="button button-secondary" id="replace-file" type="button">Changer de fichier</button>
+      </div>
+
+      <section class="filter-bar" aria-label="Filtres du tableau">
+        <label>Du <input type="date" id="filter-start"></label>
+        <label>Au <input type="date" id="filter-end"></label>
+        <label>Matière <select id="filter-subject"><option value="">Toutes</option></select></label>
+        <label class="search-label">Recherche <input type="search" id="filter-search" placeholder="Cours, professeur, devoir…"></label>
+        <button class="button button-quiet" id="reset-filters" type="button">Réinitialiser</button>
+      </section>
+
+      <nav class="tabs" aria-label="Vues du tableau de bord">
+        <button class="tab active" data-view="stats" type="button">Statistiques</button>
+        <button class="tab" data-view="courses" type="button">Cours</button>
+        <button class="tab" data-view="homework" type="button">Devoirs</button>
+        <button class="tab" data-view="replacements" type="button">Remplacements</button>
+      </nav>
+
+      <section class="view active" id="view-stats">
+        <div class="kpi-grid">
+          <article class="kpi kpi-feature">
+            <span class="kpi-label">Heures à l’emploi du temps</span>
+            <strong id="kpi-hours">—</strong>
+            <span class="kpi-foot" id="kpi-courses">— cours</span>
+          </article>
+          <article class="kpi">
+            <span class="kpi-label">Heures théoriques</span>
+            <strong id="kpi-theory">—</strong>
+            <span class="kpi-foot" id="kpi-weeks">— semaines complètes</span>
+          </article>
+          <article class="kpi">
+            <span class="kpi-label">Cours annulés / absences EDT</span>
+            <strong id="kpi-cancelled">—</strong>
+            <span class="kpi-foot">heures signalées dans l’emploi du temps</span>
+          </article>
+          <article class="kpi">
+            <span class="kpi-label">Devoirs à échéance</span>
+            <strong id="kpi-homework">—</strong>
+            <span class="kpi-foot" id="kpi-nextday">— donnés la veille pour le lendemain</span>
+          </article>
+        </div>
+
+        <div class="notice notice-calendar" id="calendar-warning" hidden>Le JSON ne contient pas le calendrier scolaire. Les semaines de vacances et les jours fériés ne peuvent pas être exclus de la référence théorique.</div>
+        <div class="chart-grid">
+          <article class="panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">EMPLOI DU TEMPS</p><h3>Heures par matière</h3></div>
+              <span class="legend"><i class="legend-actual"></i> EDT <i class="legend-theory"></i> Théorie</span>
+            </div>
+            <div id="subject-chart" class="subject-chart"></div>
+            <p class="chart-note">Les heures EDT incluent les séances signalées annulées ; leur volume est indiqué séparément.</p>
+          </article>
+          <article class="panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">TRAVAIL À FAIRE</p><h3>Devoirs par jour d’échéance</h3></div>
+            </div>
+            <div id="weekday-chart" class="weekday-chart"></div>
+            <p class="chart-note" id="homework-delay-note"></p>
+          </article>
+        </div>
+
+        <div class="insight-grid">
+          <article class="panel">
+            <div class="panel-heading"><div><p class="eyebrow">CALENDRIER</p><h3>Impact des jours fériés</h3></div></div>
+            <div id="holiday-summary" class="holiday-list"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-heading"><div><p class="eyebrow">REMPLACEMENTS</p><h3>Heures assurées ou non</h3></div></div>
+            <div class="replacement-kpis" id="replacement-summary"></div>
+            <p class="chart-note">Chiffres issus de la page Remplacements Pronote. Ils ne mesurent pas la présence réelle.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="view" id="view-courses">
+        <div class="panel table-panel">
+          <div class="panel-heading"><div><p class="eyebrow">DONNÉES DE L’EDT</p><h3>Cours et séances</h3></div><span class="result-count" id="courses-count"></span></div>
+          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Matière</th><th>Horaire / durée</th><th>Professeur</th><th>Statut EDT</th><th>Remplacement</th></tr></thead><tbody id="courses-body"></tbody></table></div>
+        </div>
+      </section>
+
+      <section class="view" id="view-homework">
+        <div class="panel table-panel">
+          <div class="panel-heading"><div><p class="eyebrow">CAHIER DE TEXTE</p><h3>Devoirs et délais</h3></div><span class="result-count" id="homework-count"></span></div>
+          <div class="table-wrap"><table><thead><tr><th>Échéance</th><th>Matière</th><th>Devoir</th><th>Donné le</th><th>Délai</th><th>État</th></tr></thead><tbody id="homework-body"></tbody></table></div>
+        </div>
+      </section>
+
+      <section class="view" id="view-replacements">
+        <div class="panel table-panel">
+          <div class="panel-heading"><div><p class="eyebrow">SUIVI DES COURS</p><h3>Remplacements et cours non assurés</h3></div><span class="result-count" id="replacements-count"></span></div>
+          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Matière</th><th>Horaire</th><th>Durée</th><th>Professeur(s)</th><th>État</th></tr></thead><tbody id="replacements-body"></tbody></table></div>
+        </div>
+      </section>
+
+      <footer class="footer-note">Analyse effectuée localement à partir du fichier sélectionné. Les champs absents ou inconnus dans la réponse Pronote restent visibles dans le fichier JSON source.</footer>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

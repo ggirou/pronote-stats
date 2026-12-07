@@ -13,3 +13,8 @@ Ne pas enregistrer dans le dépôt les identifiants réels de session, les ident
 - pronote-extract.js remains the manual single-request diagnostic. pronote-extracteur-console.js is the three-request sequential extractor; it defines window.extractPronoteData without invoking it on load.
 - Do not send requests to the real Pronote account unless the user explicitly asks in the current turn. No parallel requests, initialization/authentication calls, retries, or reuse of a no value.
 - Exports contain personal school data. Do not add them to the repo, examples, shared logs, or notes.
+## Local dashboard
+- The console extractor only collects raw Pronote responses and school-calendar data. Statistics belong in dashboard.js.
+- Keep dashboard.html, dashboard.css, and dashboard.js dependency-free and usable from a local file; do not add network calls.
+- The dashboard must load a user-selected JSON locally, never read cookies or write extracted school data into the repository.
+- Read skills/pronote-console-extractor/SKILL.md before changing the extraction/dashboard data contract.
