@@ -51,6 +51,7 @@ button { cursor: pointer; }
 .filter-bar { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; padding: 13px 15px; border: 1px solid var(--line); border-radius: 13px; background: white; }
 .filter-bar label { display: grid; gap: 5px; color: #66778d; font-size: 10px; font-weight: 700; letter-spacing: .04em; }
 .filter-bar input, .filter-bar select { min-width: 130px; height: 35px; border: 1px solid #dce4ee; border-radius: 7px; padding: 0 9px; color: var(--ink); background: #fff; font-size: 12px; }
+.filter-bar select[multiple] { height: auto; min-height: 76px; padding: 4px; }
 .filter-bar .search-label { flex: 1; min-width: 170px; }
 .filter-bar .search-label input { width: 100%; }
 .tabs { display: flex; gap: 4px; overflow-x: auto; margin: 23px 0 16px; padding-bottom: 1px; border-bottom: 1px solid var(--line); }
@@ -77,15 +78,20 @@ button { cursor: pointer; }
 .legend i { width: 8px; height: 8px; margin-left: 8px; border-radius: 50%; }
 .legend-actual { background: #337fd1; }
 .legend-theory { background: #aebaca; }
+.chart-mode { display: grid; gap: 5px; color: #74839a; font-size: 10px; font-weight: 700; }
+.chart-mode select { max-width: 170px; height: 32px; border: 1px solid #dce4ee; border-radius: 7px; padding: 0 8px; color: var(--ink); background: #fff; font-size: 11px; }
 .subject-chart { display: grid; gap: 13px; }
-.subject-row { display: grid; grid-template-columns: minmax(105px, 145px) 1fr 70px; align-items: center; gap: 12px; }
+.subject-row { display: grid; grid-template-columns: minmax(105px, 145px) 1fr 100px; align-items: center; gap: 12px; }
 .subject-name { overflow: hidden; color: #4a5d75; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .bar-pair { display: grid; gap: 4px; }
 .bar-track { height: 7px; overflow: hidden; border-radius: 6px; background: #eff2f6; }
 .bar-fill { height: 100%; min-width: 0; border-radius: inherit; background: #3981d1; }
 .bar-fill.theory { background: #aebaca; }
-.subject-values { text-align: right; color: #607087; font-size: 10px; white-space: nowrap; }
-.subject-values strong { display: block; color: var(--ink); font-size: 11px; }
+.subject-values { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; color: #607087; font-size: 10px; white-space: nowrap; }
+.subject-values strong { display: inline; color: var(--ink); font-size: 11px; }
+.subject-actual { color: #607087; }
+.subject-reference { color: #78879a; }
+.subject-canceled { margin-top: 0 !important; color: #a64b56 !important; }
 .chart-note { margin: 15px 0 0; color: #8491a2; font-size: 10px; line-height: 1.5; }
 .weekday-chart { display: grid; gap: 10px; }
 .weekday-row { display: grid; grid-template-columns: 70px 1fr 26px; align-items: center; gap: 9px; color: #64758c; font-size: 11px; }
@@ -111,6 +117,11 @@ button { cursor: pointer; }
 .table-wrap { width: 100%; overflow: auto; border-top: 1px solid #edf0f4; }
 table { width: 100%; border-collapse: collapse; min-width: 760px; }
 th { position: sticky; top: 0; z-index: 1; padding: 11px 13px; color: #728198; background: #f8fafc; font-size: 9px; letter-spacing: .08em; text-align: left; text-transform: uppercase; }
+th[data-sort] { cursor: pointer; user-select: none; }
+th[data-sort]:hover { color: #1e5fa9; background: #eff5fc; }
+th[data-sort]::after { content: " ↕"; color: #a4b0bf; font-size: 9px; }
+th[data-sort][aria-sort="ascending"]::after { content: " ↑"; color: #1e5fa9; }
+th[data-sort][aria-sort="descending"]::after { content: " ↓"; color: #1e5fa9; }
 td { max-width: 360px; padding: 12px 13px; border-top: 1px solid #edf0f4; color: #455970; font-size: 11px; line-height: 1.45; vertical-align: top; }
 td strong { color: #1d314a; font-weight: 700; }
 td .secondary { display: block; margin-top: 3px; color: #8290a3; font-size: 10px; }
@@ -143,7 +154,7 @@ td .secondary { display: block; margin-top: 3px; color: #8290a3; font-size: 10px
   .filter-bar label { flex: 1; min-width: 120px; }
   .filter-bar .search-label { flex-basis: 100%; }
   .filter-bar .button { margin-left: auto; }
-  .subject-row { grid-template-columns: 94px 1fr 62px; gap: 7px; }
+  .subject-row { grid-template-columns: 94px 1fr 92px; gap: 7px; }
   .panel { padding: 14px; }
   .holiday-item { grid-template-columns: 72px 1fr; }
   .holiday-hours { grid-column: 2; }

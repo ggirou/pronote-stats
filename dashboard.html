@@ -48,7 +48,9 @@
       <section class="filter-bar" aria-label="Filtres du tableau">
         <label>Du <input type="date" id="filter-start"></label>
         <label>Au <input type="date" id="filter-end"></label>
-        <label>Matière <select id="filter-subject"><option value="">Toutes</option></select></label>
+        <label>Programme <select id="filter-program"><option value="official" selected>Matières officielles</option><option value="other">Hors programme</option><option value="all">Toutes</option></select></label>
+        <label>Matières <select id="filter-subject" multiple size="3" aria-label="Filtrer par matière"><option value="">Toutes</option></select></label>
+        <label>Statut EDT <select id="filter-status" multiple size="3" aria-label="Filtrer par statut EDT"><option value="">Tous</option></select></label>
         <label class="search-label">Recherche <input type="search" id="filter-search" placeholder="Cours, professeur, devoir…"></label>
         <button class="button button-quiet" id="reset-filters" type="button">Réinitialiser</button>
       </section>
@@ -96,7 +98,8 @@
           </article>
           <article class="panel">
             <div class="panel-heading">
-              <div><p class="eyebrow">TRAVAIL À FAIRE</p><h3>Devoirs par jour d’échéance</h3></div>
+              <div><p class="eyebrow">TRAVAIL À FAIRE</p><h3 id="homework-chart-title">Devoirs par jour d’échéance</h3></div>
+              <label class="chart-mode">Répartition <select id="homework-chart-mode"><option value="weekday">Par jour de la semaine</option><option value="subject">Par matière</option></select></label>
             </div>
             <div id="weekday-chart" class="weekday-chart"></div>
             <p class="chart-note" id="homework-delay-note"></p>
@@ -119,21 +122,21 @@
       <section class="view" id="view-courses">
         <div class="panel table-panel">
           <div class="panel-heading"><div><p class="eyebrow">DONNÉES DE L’EDT</p><h3>Cours et séances</h3></div><span class="result-count" id="courses-count"></span></div>
-          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Matière</th><th>Horaire / durée</th><th>Professeur</th><th>Statut EDT</th><th>Remplacement</th></tr></thead><tbody id="courses-body"></tbody></table></div>
+          <div class="table-wrap"><table><thead><tr><th data-sort="date">Date</th><th data-sort="subject">Matière</th><th data-sort="startTime">Horaire / durée</th><th data-sort="teacher">Professeur</th><th data-sort="status">Statut EDT</th><th data-sort="replacement">Remplacement</th></tr></thead><tbody id="courses-body"></tbody></table></div>
         </div>
       </section>
 
       <section class="view" id="view-homework">
         <div class="panel table-panel">
           <div class="panel-heading"><div><p class="eyebrow">CAHIER DE TEXTE</p><h3>Devoirs et délais</h3></div><span class="result-count" id="homework-count"></span></div>
-          <div class="table-wrap"><table><thead><tr><th>Échéance</th><th>Matière</th><th>Devoir</th><th>Donné le</th><th>Délai</th><th>État</th></tr></thead><tbody id="homework-body"></tbody></table></div>
+          <div class="table-wrap"><table><thead><tr><th data-sort="due">Échéance</th><th data-sort="subject">Matière</th><th data-sort="title">Devoir</th><th data-sort="assigned">Donné le</th><th data-sort="delay">Délai</th></tr></thead><tbody id="homework-body"></tbody></table></div>
         </div>
       </section>
 
       <section class="view" id="view-replacements">
         <div class="panel table-panel">
           <div class="panel-heading"><div><p class="eyebrow">SUIVI DES COURS</p><h3>Remplacements et cours non assurés</h3></div><span class="result-count" id="replacements-count"></span></div>
-          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Matière</th><th>Horaire</th><th>Durée</th><th>Professeur(s)</th><th>État</th></tr></thead><tbody id="replacements-body"></tbody></table></div>
+          <div class="table-wrap"><table><thead><tr><th data-sort="date">Date</th><th data-sort="subject">Matière</th><th data-sort="start">Horaire</th><th data-sort="hours">Durée</th><th data-sort="teachers">Professeur(s)</th><th data-sort="covered">État</th></tr></thead><tbody id="replacements-body"></tbody></table></div>
         </div>
       </section>
 

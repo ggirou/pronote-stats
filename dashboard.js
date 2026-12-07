@@ -10,7 +10,10 @@
     "LV1": 4, "ARTS PLASTIQUES": 1, "ÉDUCATION MUSICALE": 1,
     "EPS": 4, "SVT": 1.5, "PHYSIQUE-CHIMIE": 1.5
   };
+  const cleanSubject = value => String(value ?? "").replace(/&amp;|&#0*38;|&#x0*26;/gi, "&")
+    .replace(/&amp;|&#0*38;|&#x0*26;/gi, "&").replace(/\s+/g, " ").trim();
   const normalize = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+  const isOfficialSubject = name => !!subjectKey(name);
   const dateValue = value => {
     if (value == null || value === "") return null;
     if (value instanceof Date) return Number.isNaN(+value) ? null : localDate(value);
@@ -61,27 +64,41 @@
   };
   const subjectOf = row => {
     const direct = row?.matiere?.Libelle || row?.Matiere?.Libelle || row?.Matiere || row?.matiere;
-    if (typeof direct === "string" && direct) return direct;
+    if (typeof direct === "string" && direct) return cleanSubject(direct);
     const content = toArray(row?.ListeContenus || row?.listeContenus);
     const matter = content.find(x => Number(x?.Genre ?? x?.G) === 16) || content.find(x => x?.Numero || x?.N) || content[0];
-    return matter?.Libelle || matter?.L || "Matière inconnue";
+    return cleanSubject(matter?.Libelle || matter?.L || "Matière inconnue");
   };
   const peopleFrom = (row, genre) => {
     const list = toArray(row?.ListeContenus || row?.listeContenus);
     return list.filter(x => Number(x?.Genre ?? x?.G) === genre).map(x => x?.Libelle || x?.L).filter(Boolean).join(", ");
   };
   const subjectKey = name => {
-    const s = normalize(name);
+    const s = normalize(cleanSubject(name));
     if (/^FRANCAIS/.test(s)) return "FRANÇAIS";
     if (/^MATHEMATIQUES?$/.test(s)) return "MATHÉMATIQUES";
-    if (/^(HISTOIRE|GEOGRAPHIE|EMC)/.test(s)) return "HISTOIRE-GÉOGRAPHIE-EMC";
+    if (/^(HISTOIRE|GEOGRAPHIE|EMC|ENS\.? MORAL|ENSEIGNEMENT MORAL)/.test(s)) return "HISTOIRE-GÉOGRAPHIE-EMC";
     if (/^(ANGLAIS|LV1|LANGUE VIVANTE 1)/.test(s)) return "LV1";
     if (/ARTS? PLASTIQUES?/.test(s)) return "ARTS PLASTIQUES";
     if (/^(EDUCATION MUSICALE|MUSIQUE)/.test(s)) return "ÉDUCATION MUSICALE";
-    if (/^(EPS|EDUCATION PHYSIQUE|SPORT)/.test(s)) return "EPS";
-    if (/^(SVT|SCIENCES DE LA VIE)/.test(s)) return "SVT";
+    if (/^(EPS|EDUCATION PHYSIQUE|ED\.? PHYSIQUE|ED\.PHYSIQUE|SPORT)/.test(s)) return "EPS";
+    if (/^(SVT|SCIENCES (DE LA )?VIE)/.test(s)) return "SVT";
     if (/^(PHYSIQUE|SCIENCES PHYSIQUES)/.test(s)) return "PHYSIQUE-CHIMIE";
     return null;
+  };
+  const subjectId = name => subjectKey(name) || normalize(cleanSubject(name));
+  const subjectLabel = name => subjectKey(name) || cleanSubject(name || "Matière inconnue");
+  const selectedValues = selector => [...$(selector).selectedOptions].map(x => x.value).filter(Boolean);
+  const sortState = { courses: { key: "date", direction: 1 }, homework: { key: "due", direction: 1 }, replacements: { key: "date", direction: 1 } };
+  const sorted = (rows, table) => {
+    const { key, direction } = sortState[table];
+    return [...rows].sort((a, b) => {
+      const value = row => key === "replacement" && table === "courses"
+        ? state.rows.replacements.some(r => r.date === row.date && subjectId(r.subject) === subjectId(row.subject)) ? 1 : 0
+        : row[key];
+      const av = value(a) ?? "", bv = value(b) ?? "";
+      return (typeof av === "number" && typeof bv === "number" ? av - bv : String(av).localeCompare(String(bv), "fr", { numeric: true, sensitivity: "base" })) * direction;
+    });
   };
   const isCanceled = c => bool(c?.estAnnule ?? c?.annule) || /annul|prof\.?\s*absent|enseignant absent/i.test(String(c?.Statut?.Libelle || c?.Statut || c?.statut || ""));
   const dateWithin = (date, start, end) => !!date && date >= start && date <= end;
@@ -146,23 +163,36 @@
     const done = bool(raw.TAFFait ?? raw.tafFait ?? raw.fait);
     return {
       raw, due, assigned, delay: dayDifference(due, assigned),
-      subject: typeof subject === "string" ? subject : subject?.Libelle || "Matière inconnue",
+      subject: cleanSubject(typeof subject === "string" ? subject : subject?.Libelle || "Matière inconnue"),
       title, detail, done,
       attachments: toArray(raw.ListePieceJointe || raw.piecesJointes).length
     };
   };
   const replacementCovered = r => toArray(r.ListeRemplacements || r.listeRemplacements).length > 0;
-  const toReplacement = raw => ({
-    raw, date: dateValue(raw.Date ?? raw.date),
-    subject: raw.Matiere?.Libelle || raw.matiere?.Libelle || raw.Matiere || "Matière inconnue",
-    start: raw.HeureDebut ?? raw.heureDebut ?? "",
-    end: raw.HeureFin ?? raw.heureFin ?? "",
-    hours: durationHours(raw.Duree ?? raw.duree),
-    covered: replacementCovered(raw),
-    rattrapage: bool(raw.estRattrape ?? raw.estRattrapage ?? raw.rattrape) || /rattrap/i.test(String(raw.Statut || raw.libelle || raw.Libelle || "")),
-    teachers: toArray(raw.ListeRemplacements || raw.listeRemplacements).map(x => x?.Libelle || x?.Professeur?.Libelle || x?.Matiere?.Libelle).filter(Boolean).join(", ")
-      || toArray(raw.ListeProfesseurs || raw.listeProfesseurs).map(x => x?.Libelle || x?.Nom).filter(Boolean).join(", ")
-  });
+  const toReplacement = raw => {
+    const replacements = toArray(raw.ListeRemplacements || raw.listeRemplacements);
+    const replacementSubjects = replacements.map(x => cleanSubject(x?.Matiere?.Libelle || x?.matiere?.Libelle ||
+      (subjectKey(x?.Libelle || x?.L) ? (x?.Libelle || x?.L) : ""))).filter(Boolean);
+    const teachers = replacements.map(x => x?.Professeur?.Libelle || x?.professeur?.Libelle ||
+      (x?.Nom ? [x.Nom, x.Prenom].filter(Boolean).join(" ") : "") ||
+      ((x?.Matiere?.Libelle || x?.matiere?.Libelle || subjectKey(x?.Libelle || x?.L)) ? "" : (x?.Libelle || x?.L))).filter(Boolean);
+    const explicitRecovery = bool(raw.estRattrape ?? raw.estRattrapage ?? raw.rattrape) ||
+      /rattrap/i.test(String(raw.Statut?.Libelle || raw.Statut || raw.libelle || raw.Libelle || ""));
+    return {
+      raw, date: dateValue(raw.Date ?? raw.date),
+      subject: cleanSubject(raw.Matiere?.Libelle || raw.matiere?.Libelle || raw.Matiere || "Matière inconnue"),
+      start: raw.HeureDebut ?? raw.heureDebut ?? "",
+      end: raw.HeureFin ?? raw.heureFin ?? "",
+      hours: durationHours(raw.Duree ?? raw.duree),
+      covered: replacementCovered(raw),
+      replacementSubjects: [...new Set(replacementSubjects)],
+      rattrapage: explicitRecovery || replacementSubjects.length > 0,
+      teachers: teachers.join(", ")
+        || toArray(raw.ListeProfesseurs || raw.listeProfesseurs)
+          .map(x => x?.Professeur?.Libelle || x?.Libelle || x?.Nom)
+          .filter(name => name && !subjectKey(name)).join(", ")
+    };
+  };
   const holidayEvents = calendar => calendar.map(x => ({
     label: x.Libelle || x.libelle || x.label || "Férié / fermeture",
     start: dateValue(x.dateDebut ?? x.DateDebut ?? x.debut),
@@ -282,6 +312,7 @@
   };
   const initializeFilters = () => {
     const start = $("#filter-start"), end = $("#filter-end");
+    $("#filter-program").value = "official";
     start.value = state.period.start; end.value = state.period.end;
     $("#period-title").textContent = formatDate(state.period.start) + " — " + formatDate(state.period.end);
     $("#school-label").textContent = (state.school ? state.school + " · " : "") + state.fileName;
@@ -289,21 +320,32 @@
       ...state.rows.courses.map(x => x.subject),
       ...state.rows.homework.map(x => x.subject),
       ...state.rows.replacements.map(x => x.subject)
-    ].filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
-    $("#filter-subject").innerHTML = '<option value="">Toutes</option>' + subjects.map(s => '<option value="' + escapeHtml(s) + '">' + escapeHtml(s) + "</option>").join("");
+    ].map(cleanSubject).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+    $("#filter-subject").innerHTML = subjects.map(s => '<option value="' + escapeHtml(s) + '">' + escapeHtml(s) + "</option>").join("");
+    const statuses = [...new Set(state.rows.courses.map(x => x.status).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+    $("#filter-status").innerHTML = statuses.map(s => '<option value="' + escapeHtml(s) + '">' + escapeHtml(s) + "</option>").join("");
   };
   const filtered = list => {
-    const start = $("#filter-start").value, end = $("#filter-end").value, subjectFilter = $("#filter-subject").value;
+    const start = $("#filter-start").value, end = $("#filter-end").value, subjectFilters = selectedValues("#filter-subject"), query = normalize($("#filter-search").value);
+    const program = $("#filter-program").value;
     if (start && end && start > end) return [];
     return list.filter(x => (!start || !x.date || x.date >= start) && (!end || !x.date || x.date <= end) &&
-      (!subjectFilter || x.subject === subjectFilter));
+      (!subjectFilters.length || subjectFilters.some(s => subjectId(s) === subjectId(x.subject))) &&
+      (program === "all" || (program === "official" ? isOfficialSubject(x.subject) : !isOfficialSubject(x.subject))) &&
+      (!query || normalize([x.subject, x.status, x.teacher, x.room, x.teachers, x.replacementSubjects?.join(" "), x.title, x.detail, x.raw?.Libelle].join(" ")).includes(query)));
   };
-  const filteredCourses = () => filtered(state.rows.courses);
+  const filteredCourses = () => {
+    const statuses = selectedValues("#filter-status");
+    return filtered(state.rows.courses).filter(x => !statuses.length || statuses.includes(x.status));
+  };
   const filteredHomework = () => {
-    const start = $("#filter-start").value, end = $("#filter-end").value, subjectFilter = $("#filter-subject").value;
+    const start = $("#filter-start").value, end = $("#filter-end").value, subjectFilters = selectedValues("#filter-subject"), query = normalize($("#filter-search").value);
+    const program = $("#filter-program").value;
     if (start && end && start > end) return [];
     return state.rows.homework.filter(x => (!start || !x.due || x.due >= start) && (!end || !x.due || x.due <= end) &&
-      (!subjectFilter || x.subject === subjectFilter));
+      (!subjectFilters.length || subjectFilters.some(s => subjectId(s) === subjectId(x.subject))) &&
+      (program === "all" || (program === "official" ? isOfficialSubject(x.subject) : !isOfficialSubject(x.subject))) &&
+      (!query || normalize([x.subject, x.title, x.detail].join(" ")).includes(query)));
   };
   const currentHolidayImpacts = courses => calculateHolidayImpacts(courses, state.calendar, $("#filter-start").value, $("#filter-end").value);
   const currentWeeks = () => buildWeeks($("#filter-start").value, $("#filter-end").value, state.calendar);
@@ -329,15 +371,18 @@
     let scheduled = 0, canceled = 0;
     const perSubject = {};
     for (const c of courses) {
-      const row = perSubject[c.subject] ||= { actual: 0, canceled: 0, theory: 0, key: subjectKey(c.subject) };
+      const id = subjectId(c.subject), row = perSubject[id] ||= { name: subjectLabel(c.subject), actual: 0, canceled: 0, theory: 0, key: subjectKey(c.subject) };
       row.actual += c.hours; scheduled += c.hours;
       if (c.canceled) { row.canceled += c.hours; canceled += c.hours; }
     }
-    for (const [name, row] of Object.entries(perSubject)) if (row.key) row.theory = theory[row.key] || 0;
+    for (const row of Object.values(perSubject)) if (row.key) row.theory = theory[row.key] || 0;
     const replacementHours = replacementTotals(replacements);
     const nextDay = homework.filter(x => x.delay === 1).length;
-    const selectedSubject = $("#filter-subject").value;
-    const theoreticalShown = selectedSubject ? (subjectKey(selectedSubject) ? theory[subjectKey(selectedSubject)] || 0 : 0) : Object.values(theory).reduce((a, b) => a + b, 0);
+    const selectedSubjects = selectedValues("#filter-subject"), selectedKeys = [...new Set(selectedSubjects.map(subjectKey).filter(Boolean))];
+    const program = $("#filter-program").value;
+    const theoreticalShown = program === "other" ? 0 : selectedSubjects.length
+      ? selectedKeys.reduce((n, k) => n + (theory[k] || 0), 0)
+      : Object.values(theory).reduce((a, b) => a + b, 0);
     $("#kpi-hours").textContent = hoursText(scheduled);
     $("#kpi-courses").textContent = courses.length + " séances dans l’EDT";
     $("#kpi-theory").textContent = hoursText(theoreticalShown);
@@ -346,7 +391,9 @@
     $("#kpi-homework").textContent = homework.length;
     $("#kpi-nextday").textContent = nextDay + " donnés la veille pour le lendemain";
     $("#subject-chart").innerHTML = renderSubjectChart(perSubject, theory);
-    $("#weekday-chart").innerHTML = renderWeekdayChart(homework);
+    const chartMode = $("#homework-chart-mode").value;
+    $("#homework-chart-title").textContent = chartMode === "subject" ? "Devoirs par matière" : "Devoirs par jour d’échéance";
+    $("#weekday-chart").innerHTML = renderHomeworkChart(homework, chartMode);
     const validDelays = homework.map(x => x.delay).filter(Number.isFinite);
     const avg = validDelays.length ? validDelays.reduce((a, b) => a + b, 0) / validDelays.length : null;
     $("#homework-delay-note").textContent = "Délai moyen attribution → échéance : " + (avg == null ? "indisponible" : delayText(+avg.toFixed(1))) + ".";
@@ -357,26 +404,35 @@
       '<div class="replacement-metric recovery"><strong>' + hoursText(replacementHours.recovery) + '</strong><span>rattrapages (' + replacementHours.recoveryCount + ')</span></div>';
   };
   const renderSubjectChart = (actual, theory) => {
-    const selectedSubject = $("#filter-subject").value;
-    const namesList = selectedSubject
-      ? (Object.keys(actual).filter(name => normalize(name) === normalize(selectedSubject)).length
-          ? Object.keys(actual).filter(name => normalize(name) === normalize(selectedSubject))
-          : (subjectKey(selectedSubject) ? [subjectKey(selectedSubject)] : []))
-      : [...new Set([...Object.keys(theory), ...Object.keys(actual)])];
-    const max = Math.max(1, ...namesList.map(s => Math.max(theory[s] || 0, actual[s]?.actual || 0)));
+    const selectedSubjects = selectedValues("#filter-subject");
+    const program = $("#filter-program").value;
+    const namesList = [...new Set([...Object.keys(theory), ...Object.keys(actual)])]
+      .filter(id => (program === "all" || (program === "official"
+        ? Object.prototype.hasOwnProperty.call(baseline, id)
+        : !Object.prototype.hasOwnProperty.call(baseline, id))) &&
+        (!selectedSubjects.length || selectedSubjects.some(s => subjectId(s) === id)));
+    const max = Math.max(1, ...namesList.map(id => Math.max(actual[id]?.theory || 0, actual[id]?.actual || 0)));
     if (!namesList.length) return '<p class="holiday-empty">Aucune séance pour les filtres choisis.</p>';
-    return namesList.map(name => {
-      const row = actual[name] || { actual: 0, canceled: 0, theory: 0, key: subjectKey(name) };
+    return namesList.map(id => {
+      const row = actual[id] || { name: id, actual: 0, canceled: 0, key: subjectKey(id) }, name = row.name;
       const target = row.key ? theory[row.key] || 0 : 0;
       const actualWidth = Math.max(0, (row.actual / max) * 100), theoryWidth = Math.max(0, (target / max) * 100);
       return '<div class="subject-row"><div class="subject-name" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</div>' +
         '<div class="bar-pair"><div class="bar-track"><div class="bar-fill" style="width:' + actualWidth + '%"></div></div>' +
         '<div class="bar-track"><div class="bar-fill theory" style="width:' + theoryWidth + '%"></div></div></div>' +
-        '<div class="subject-values"><strong>' + hoursText(row.actual) + '</strong>' + (row.key ? hoursText(target) : "hors ref.") +
-        (row.canceled ? '<span class="secondary">' + hoursText(row.canceled) + ' annulées</span>' : "") + '</div></div>';
+        '<div class="subject-values"><span class="subject-actual"><strong>' + hoursText(row.actual) + '</strong><span> EDT</span></span>' +
+        '<span class="subject-reference">' + (row.key ? hoursText(target) + ' référence' : "hors référence") + '</span>' +
+        (row.canceled ? '<span class="secondary subject-canceled">' + hoursText(row.canceled) + ' annulées</span>' : "") + '</div></div>';
     }).join("");
   };
-  const renderWeekdayChart = homework => {
+  const renderHomeworkChart = (homework, mode) => {
+    if (mode === "subject") {
+      const counts = {};
+      for (const h of homework) counts[subjectLabel(h.subject)] = (counts[subjectLabel(h.subject)] || 0) + 1;
+      const rows = Object.entries(counts).sort((a, b) => a[0].localeCompare(b[0], "fr"));
+      const max = Math.max(1, ...rows.map(x => x[1]));
+      return rows.length ? rows.map(([label, count]) => '<div class="weekday-row"><span title="' + escapeHtml(label) + '">' + escapeHtml(label) + '</span><div class="weekday-track"><div class="weekday-fill" style="width:' + (count / max * 100) + '%"></div></div><span class="weekday-count">' + count + '</span></div>').join("") : '<p class="holiday-empty">Aucun devoir pour ces filtres.</p>';
+    }
     const counts = Object.fromEntries(weekdays.map(x => [x, 0]));
     for (const h of homework) if (h.due) counts[names[dateObj(h.due).getDay()]]++;
     const max = Math.max(1, ...Object.values(counts));
@@ -393,10 +449,10 @@
       (x.referenceDates.length ? ' · Références : ' + x.referenceDates.map(formatDate).join(", ") : "") + '</p>').join("");
   };
   const renderCoursesTable = () => {
-    const q = normalize($("#filter-search").value), rows = filteredCourses().filter(c => !q || normalize([c.subject, c.status, c.teacher, c.room, c.raw.Libelle].join(" ")).includes(q));
+    const rows = sorted(filteredCourses(), "courses");
     $("#courses-count").textContent = rows.length + " cours";
     $("#courses-body").innerHTML = rows.length ? rows.map(c => {
-      const related = state.rows.replacements.filter(r => r.date === c.date && normalize(r.subject) === normalize(c.subject));
+      const related = state.rows.replacements.filter(r => r.date === c.date && subjectId(r.subject) === subjectId(c.subject));
       const replacementLabel = related.length ? related.map(r => r.covered ? "Remplacé" : "Non assuré").join(", ") : "—";
       return '<tr><td>' + formatDate(c.date) + '</td><td><strong>' + escapeHtml(c.subject) + '</strong>' +
         (c.room ? '<span class="secondary">' + escapeHtml(c.room) + '</span>' : "") + '</td><td>' +
@@ -406,25 +462,23 @@
     }).join("") : '<tr><td colspan="6" class="empty-row">Aucun cours pour ces filtres.</td></tr>';
   };
   const renderHomeworkTable = () => {
-    const q = normalize($("#filter-search").value);
-    const rows = filteredHomework().filter(h => !q || normalize([h.subject, h.title, h.detail].join(" ")).includes(q));
+    const rows = sorted(filteredHomework(), "homework");
     $("#homework-count").textContent = rows.length + " devoirs";
     $("#homework-body").innerHTML = rows.length ? rows.map(h => '<tr><td>' + formatDate(h.due) + '</td><td><strong>' +
       escapeHtml(h.subject) + '</strong></td><td><strong>' + escapeHtml(h.title) + '</strong>' +
       (h.detail ? '<span class="secondary">' + escapeHtml(h.detail.slice(0, 300)) + '</span>' : "") +
       (h.attachments ? '<span class="secondary">' + h.attachments + ' pièce(s) jointe(s)</span>' : "") + '</td><td>' +
       formatDate(h.assigned) + '</td><td>' + delayText(h.delay) + (h.delay === 1 ? '<span class="pill warn">veille → lendemain</span>' : "") +
-      '</td><td><span class="pill ' + (h.done ? "good" : "warn") + '">' + (h.done ? "Fait" : "À faire") + '</span></td></tr>').join("") :
-      '<tr><td colspan="6" class="empty-row">Aucun devoir pour ces filtres.</td></tr>';
+      '</td></tr>').join("") :
+      '<tr><td colspan="5" class="empty-row">Aucun devoir pour ces filtres.</td></tr>';
   };
   const renderReplacementsTable = () => {
-    const q = normalize($("#filter-search").value);
-    const rows = filtered(state.rows.replacements).filter(r => !q || normalize([r.subject, r.teachers, r.start, r.end].join(" ")).includes(q));
+    const rows = sorted(filtered(state.rows.replacements), "replacements");
     $("#replacements-count").textContent = rows.length + " événements";
     $("#replacements-body").innerHTML = rows.length ? rows.map(r => '<tr><td>' + formatDate(r.date) + '</td><td><strong>' +
       escapeHtml(r.subject) + '</strong></td><td>' + escapeHtml(String(r.start || "—")) + ' – ' + escapeHtml(String(r.end || "—")) +
       '</td><td>' + hoursText(r.hours) + '</td><td>' + escapeHtml(r.teachers || "—") + '</td><td><span class="pill ' +
-      (r.rattrapage ? "warn" : (r.covered ? "good" : "bad")) + '">' + (r.rattrapage ? "Rattrapage" : (r.covered ? "Remplacé" : "Non assuré")) + '</span></td></tr>').join("") :
+      (r.rattrapage ? "warn" : (r.covered ? "good" : "bad")) + '">' + (r.rattrapage ? "Rattrapage" + (r.replacementSubjects.length ? " · " + r.replacementSubjects.join(", ") : "") : (r.covered ? "Remplacé" : "Non assuré")) + '</span></td></tr>').join("") :
       '<tr><td colspan="6" class="empty-row">Aucun événement pour ces filtres.</td></tr>';
   };
   const render = () => {
@@ -448,12 +502,26 @@
   for (const event of ["dragenter", "dragover"]) document.addEventListener(event, e => { if ([...(e.dataTransfer?.types || [])].includes("Files")) e.preventDefault(); });
   $("#filter-start").addEventListener("change", render);
   $("#filter-end").addEventListener("change", render);
+  $("#filter-program").addEventListener("change", render);
   $("#filter-subject").addEventListener("change", render);
-  $("#filter-search").addEventListener("input", () => { renderCoursesTable(); renderHomeworkTable(); renderReplacementsTable(); });
+  $("#filter-status").addEventListener("change", render);
+  $("#filter-search").addEventListener("input", render);
+  $("#homework-chart-mode").addEventListener("change", render);
+  $$("th[data-sort]").forEach(th => th.addEventListener("click", () => {
+    const table = th.closest("#view-courses, #view-homework, #view-replacements")?.id.replace("view-", "");
+    if (!table || !sortState[table]) return;
+    const key = th.dataset.sort;
+    sortState[table].direction = sortState[table].key === key ? -sortState[table].direction : 1;
+    sortState[table].key = key;
+    th.setAttribute("aria-sort", sortState[table].direction === 1 ? "ascending" : "descending");
+    render();
+  }));
   $("#reset-filters").addEventListener("click", () => {
     $("#filter-start").value = state.period?.start || "";
     $("#filter-end").value = state.period?.end || "";
-    $("#filter-subject").value = ""; $("#filter-search").value = ""; render();
+    $("#filter-program").value = "official";
+    [...$("#filter-subject").options, ...$("#filter-status").options].forEach(option => { option.selected = false; });
+    $("#filter-search").value = ""; $("#homework-chart-mode").value = "weekday"; render();
   });
   $$(".tab").forEach(tab => tab.addEventListener("click", () => {
     $$(".tab").forEach(x => x.classList.toggle("active", x === tab));
