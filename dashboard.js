@@ -213,7 +213,7 @@
     for (let m = monday(first); m <= last; m.setDate(m.getDate() + 7)) {
       const friday = new Date(m); friday.setDate(friday.getDate() + 4);
       const mKey = localDate(m), fKey = localDate(friday);
-      if (mKey < start || fKey > end) continue;
+      if (fKey < start || mKey > end) continue;
       if (vacations.some(v => v.start <= fKey && v.end >= mKey)) continue;
       const days = Array.from({ length: 5 }, (_, i) => { const d = new Date(m); d.setDate(d.getDate() + i); return d; });
       weeks.push({ start: mKey, end: fKey, number: isoWeek(m), holidays: days.flatMap(d => {
@@ -420,9 +420,9 @@
       return '<div class="subject-row"><div class="subject-name" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</div>' +
         '<div class="bar-pair"><div class="bar-track"><div class="bar-fill" style="width:' + actualWidth + '%"></div></div>' +
         '<div class="bar-track"><div class="bar-fill theory" style="width:' + theoryWidth + '%"></div></div></div>' +
-        '<div class="subject-values"><span class="subject-actual"><strong>' + hoursText(row.actual) + '</strong><span> EDT</span></span>' +
+        '<div class="subject-values"><button type="button" class="stat-link subject-actual" data-course-subject="' + escapeHtml(name) + '"><strong>' + hoursText(row.actual) + '</strong><span> EDT</span></button>' +
         '<span class="subject-reference">' + (row.key ? hoursText(target) + ' référence' : "hors référence") + '</span>' +
-        (row.canceled ? '<span class="secondary subject-canceled">' + hoursText(row.canceled) + ' annulées</span>' : "") + '</div></div>';
+        (row.canceled ? '<button type="button" class="stat-link subject-canceled" data-course-subject="' + escapeHtml(name) + '" data-course-exceptions="true">' + hoursText(row.canceled) + ' annulées</button>' : "") + '</div></div>';
     }).join("");
   };
   const renderHomeworkChart = (homework, mode) => {
@@ -506,6 +506,27 @@
   $("#filter-subject").addEventListener("change", render);
   $("#filter-status").addEventListener("change", render);
   $("#filter-search").addEventListener("input", render);
+  const openCourseStats = (subject, exceptions = false) => {
+    [...$("#filter-subject").options].forEach(option => { option.selected = subjectId(option.value) === subjectId(subject); });
+    [...$("#filter-status").options].forEach(option => {
+      const key = normalize(option.value);
+      const isRedStatus = state.rows.courses.some(course => course.status === option.value && course.canceled);
+      option.selected = exceptions && isRedStatus && !/planifi|changement de salle/.test(key);
+    });
+    $$(".tab").forEach(tab => tab.classList.toggle("active", tab.dataset.view === "courses"));
+    $$(".view").forEach(view => view.classList.toggle("active", view.id === "view-courses"));
+    render();
+  };
+  $("#subject-chart").addEventListener("click", e => {
+    const link = e.target.closest("[data-course-subject]");
+    if (link) openCourseStats(link.dataset.courseSubject, link.dataset.courseExceptions === "true");
+  });
+  $("#kpi-hours").addEventListener("click", () => {
+    [...$("#filter-status").options].forEach(option => { option.selected = false; });
+    $$(".tab").forEach(tab => tab.classList.toggle("active", tab.dataset.view === "courses"));
+    $$(".view").forEach(view => view.classList.toggle("active", view.id === "view-courses"));
+    render();
+  });
   $("#homework-chart-mode").addEventListener("change", render);
   $$("th[data-sort]").forEach(th => th.addEventListener("click", () => {
     const table = th.closest("#view-courses, #view-homework, #view-replacements")?.id.replace("view-", "");

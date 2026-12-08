@@ -92,6 +92,10 @@ button { cursor: pointer; }
 .subject-actual { color: #607087; }
 .subject-reference { color: #78879a; }
 .subject-canceled { margin-top: 0 !important; color: #a64b56 !important; }
+.stat-link { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+.stat-link:hover { text-decoration: underline; }
+#kpi-hours { cursor: pointer; }
+#kpi-hours:hover { text-decoration: underline; }
 .chart-note { margin: 15px 0 0; color: #8491a2; font-size: 10px; line-height: 1.5; }
 .weekday-chart { display: grid; gap: 10px; }
 .weekday-row { display: grid; grid-template-columns: 70px 1fr 26px; align-items: center; gap: 9px; color: #64758c; font-size: 11px; }
