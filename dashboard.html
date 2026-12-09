@@ -65,9 +65,9 @@
       <section class="view active" id="view-stats">
         <div class="kpi-grid">
           <article class="kpi kpi-feature">
-            <span class="kpi-label">Heures à l’emploi du temps</span>
-            <strong id="kpi-hours">—</strong>
-            <span class="kpi-foot" id="kpi-courses">— cours</span>
+            <span class="kpi-label">Heures assurées</span>
+            <button type="button" class="kpi-value" id="kpi-hours">—</button>
+            <span class="kpi-foot" id="kpi-courses">— cours assurés</span>
           </article>
           <article class="kpi">
             <span class="kpi-label">Heures théoriques</span>
@@ -75,9 +75,9 @@
             <span class="kpi-foot" id="kpi-weeks">— semaines complètes</span>
           </article>
           <article class="kpi">
-            <span class="kpi-label">Cours annulés / absences EDT</span>
+            <span class="kpi-label">Heures non assurées</span>
             <strong id="kpi-cancelled">—</strong>
-            <span class="kpi-foot">heures signalées dans l’emploi du temps</span>
+            <span class="kpi-foot">annulations moins heures replanifiées</span>
           </article>
           <article class="kpi">
             <span class="kpi-label">Devoirs à échéance</span>
@@ -91,10 +91,10 @@
           <article class="panel">
             <div class="panel-heading">
               <div><p class="eyebrow">EMPLOI DU TEMPS</p><h3>Heures par matière</h3></div>
-              <span class="legend"><i class="legend-actual"></i> EDT <i class="legend-theory"></i> Théorie</span>
+              <span class="legend"><i class="legend-theory"></i> Référence <i class="legend-actual"></i> Assurées <i class="legend-replacement"></i> Replanifiées <i class="legend-canceled"></i> Non assurées</span>
             </div>
             <div id="subject-chart" class="subject-chart"></div>
-            <p class="chart-note">Les heures EDT incluent les séances signalées annulées ; leur volume est indiqué séparément.</p>
+            <p class="chart-note">Les heures assurées excluent les cours annulés. Une annulation sur le même créneau qu’un cours assuré n’est pas comptée comme une annulation distincte.</p>
           </article>
           <article class="panel">
             <div class="panel-heading">
@@ -103,6 +103,17 @@
             </div>
             <div id="weekday-chart" class="weekday-chart"></div>
             <p class="chart-note" id="homework-delay-note"></p>
+          </article>
+        </div>
+
+        <div class="insight-grid homework-insights">
+          <article class="panel">
+            <div class="panel-heading"><div><p class="eyebrow">TRAVAIL À FAIRE</p><h3>Délais par matière</h3></div></div>
+            <div id="homework-delay-chart" class="homework-delay-chart"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-heading"><div><p class="eyebrow">TRAVAIL À FAIRE</p><h3>Donnés la veille pour le lendemain</h3></div></div>
+            <div id="homework-nextday-chart" class="homework-nextday-chart"></div>
           </article>
         </div>
 
