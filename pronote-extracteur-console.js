@@ -120,7 +120,7 @@ window.extractPronoteData = async function extractPronoteData() {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
     console.info("[Pronote] Export brut telecharge :", link.download);
-    alert("Extraction brute terminee. Le fichier JSON est telecharge; ouvrez ensuite dashboard.html pour analyser les donnees.");
+    alert("Extraction brute terminee. Le fichier JSON est telecharge; ouvrez ensuite index.html pour analyser les donnees.");
   } catch (error) {
     console.error("[Pronote] Extraction interrompue :", error);
     alert("Extraction Pronote interrompue : " + (error?.message || error));

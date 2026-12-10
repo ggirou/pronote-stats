@@ -8,7 +8,7 @@ description: Maintain the raw Pronote console extractor and its local statistics
 ## Architecture
 - pronote-extracteur-console.js is loaded dynamically by the dashboard and defines window.extractPronoteData. It invokes the function only when loaded on an authenticated Pronote page. The dashboard builds its bookmarklet from that function's source; keep both files in the same folder.
 - The extractor uses the full school-year boundaries supplied by Pronote without asking for dates. It makes three consultation requests sequentially and downloads a JSON containing request metadata, raw timetable/replacement/homework responses, and the school-calendar payload. It does not filter records or calculate statistics.
-- dashboard.html, dashboard.css, and dashboard.js form a dependency-free local dashboard. The user opens dashboard.html and selects the downloaded JSON. All calculations run in the page; no data is sent to a server.
+- index.html, dashboard.css, and dashboard.js form a dependency-free local dashboard. The user opens index.html and selects the downloaded JSON. All calculations run in the page; no data is sent to a server.
 - dashboard.js accepts the current raw-extraction schema and the earlier schema with donneesBrutes arrays. Keep compatibility when practical.
 
 ## Observed application flows

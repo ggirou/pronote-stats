@@ -7,7 +7,7 @@
 - Never store real session identifiers, request values, resource identifiers, cookies, or personal school exports in the repository. Do not read or export cookies.
 ## Local dashboard
 - The console extractor only collects raw Pronote responses and school-calendar data. Statistics belong in dashboard.js.
-- Keep dashboard.html, dashboard.css, and dashboard.js dependency-free and usable from a local file; do not add network calls.
+- Keep index.html, dashboard.css, and dashboard.js dependency-free and usable from a local file; do not add network calls.
 - The dashboard must load a user-selected JSON locally, never read cookies or write extracted school data into the repository.
 - Read skills/pronote-console-extractor/SKILL.md before changing the extraction/dashboard data contract.
 - The default program filter shows the project's user-provided Grade 6 official-subject reference; preserve support for official, out-of-program, and all-subject views.
