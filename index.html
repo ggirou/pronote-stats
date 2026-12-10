@@ -81,6 +81,9 @@
         <button class="button button-secondary" id="replace-file" type="button">Changer de fichier</button>
       </div>
 
+      <div class="dashboard-layout">
+      <aside class="filter-sidebar" id="filter-sidebar">
+        <button class="filter-toggle" id="filter-toggle" type="button" aria-controls="filter-sidebar" aria-expanded="true" aria-label="Réduire les filtres" title="Réduire les filtres">‹</button>
       <section class="filter-bar" aria-label="Filtres du tableau">
         <label>Du <input type="date" id="filter-start"></label>
         <label>Au <input type="date" id="filter-end"></label>
@@ -91,6 +94,8 @@
         <button class="button button-quiet" id="reset-filters" type="button">Réinitialiser</button>
       </section>
 
+      </aside>
+      <div class="dashboard-content">
       <nav class="tabs" aria-label="Vues du tableau de bord">
         <button class="tab active" data-view="stats" type="button">Statistiques</button>
         <button class="tab" data-view="courses" type="button">Cours</button>
@@ -133,6 +138,13 @@
             <p class="chart-note">Les heures assurées excluent les cours annulés. Une annulation sur le même créneau qu’un cours assuré n’est pas comptée comme une annulation distincte.</p>
           </article>
           <article class="panel">
+            <div class="panel-heading"><div><p class="eyebrow">CALENDRIER</p><h3>Événements</h3></div></div>
+            <div id="holiday-summary" class="holiday-list"></div>
+          </article>
+        </div>
+
+        <div class="insight-grid homework-insights">
+          <article class="panel">
             <div class="panel-heading">
               <div><p class="eyebrow">TRAVAIL À FAIRE</p><h3 id="homework-chart-title">Devoirs par jour d’échéance</h3></div>
               <label class="chart-mode">Répartition <select id="homework-chart-mode"><option value="weekday">Par jour de la semaine</option><option value="subject">Par matière</option></select></label>
@@ -140,9 +152,6 @@
             <div id="weekday-chart" class="weekday-chart"></div>
             <p class="chart-note" id="homework-delay-note"></p>
           </article>
-        </div>
-
-        <div class="insight-grid homework-insights">
           <article class="panel">
             <div class="panel-heading"><div><p class="eyebrow">TRAVAIL À FAIRE</p><h3>Délais par matière</h3></div></div>
             <div id="homework-delay-chart" class="homework-delay-chart"></div>
@@ -153,23 +162,12 @@
           </article>
         </div>
 
-        <div class="insight-grid">
-          <article class="panel">
-            <div class="panel-heading"><div><p class="eyebrow">CALENDRIER</p><h3>Impact des jours fériés</h3></div></div>
-            <div id="holiday-summary" class="holiday-list"></div>
-          </article>
-          <article class="panel">
-            <div class="panel-heading"><div><p class="eyebrow">REMPLACEMENTS</p><h3>Heures assurées ou non</h3></div></div>
-            <div class="replacement-kpis" id="replacement-summary"></div>
-            <p class="chart-note">Chiffres issus de la page Remplacements Pronote. Ils ne mesurent pas la présence réelle.</p>
-          </article>
-        </div>
       </section>
 
       <section class="view" id="view-courses">
         <div class="panel table-panel">
           <div class="panel-heading"><div><p class="eyebrow">DONNÉES DE L’EDT</p><h3>Cours et séances</h3></div><span class="result-count" id="courses-count"></span></div>
-          <div class="table-wrap"><table><thead><tr><th data-sort="date">Date</th><th data-sort="subject">Matière</th><th data-sort="startTime">Horaire / durée</th><th data-sort="teacher">Professeur</th><th data-sort="status">Statut EDT</th><th data-sort="replacement">Remplacement</th></tr></thead><tbody id="courses-body"></tbody></table></div>
+          <div class="table-wrap"><table><thead><tr><th data-sort="date">Date / horaire</th><th data-sort="hours">Durée</th><th data-sort="subject">Matière</th><th data-sort="teacher">Professeur</th><th data-sort="status">Statut EDT</th><th data-sort="replacement">Remplacement</th></tr></thead><tbody id="courses-body"></tbody></table></div>
         </div>
       </section>
 
@@ -188,6 +186,8 @@
       </section>
 
       <footer class="footer-note">Analyse effectuée localement à partir du fichier sélectionné. Les champs absents ou inconnus dans la réponse Pronote restent visibles dans le fichier JSON source.</footer>
+      </div>
+      </div>
     </section>
   </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

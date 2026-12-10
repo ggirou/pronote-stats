@@ -2,7 +2,7 @@
   "use strict";
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-  const state = { source: null, fileName: "", rows: { courses: [], homework: [], replacements: [] }, calendar: [], calendarAvailable: false, period: null, baseline: null, replacementTotals: null, courseStatusMode: null };
+  const state = { source: null, fileName: "", rows: { courses: [], homework: [], replacements: [] }, calendar: [], calendarAvailable: false, period: null, courseStatusMode: null };
   const names = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
   const weekdays = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
   const baseline = {
@@ -34,7 +34,7 @@
   const dateObj = s => s ? new Date(s + "T12:00:00") : null;
   const formatDate = s => {
     const d = dateObj(s);
-    return d ? new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "2-digit", month: "short", year: "numeric" }).format(d) : "—";
+    return d ? new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }).format(d) : "—";
   };
   const escapeHtml = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const toArray = v => {
@@ -104,7 +104,7 @@
     return [...rows].sort((a, b) => {
       const value = row => key === "replacement" && table === "courses"
         ? state.rows.replacements.some(r => r.date === row.date && subjectId(r.subject) === subjectId(row.subject)) ? 1 : 0
-        : row[key];
+        : key === "startTime" && table === "courses" ? row.startMinute : row[key];
       const av = value(a) ?? "", bv = value(b) ?? "";
       return (typeof av === "number" && typeof bv === "number" ? av - bv : String(av).localeCompare(String(bv), "fr", { numeric: true, sensitivity: "base" })) * direction;
     });
@@ -205,8 +205,8 @@
   };
   const holidayEvents = calendar => calendar.map(x => ({
     label: x.Libelle || x.libelle || x.label || "Férié / fermeture",
-    start: dateValue(x.dateDebut ?? x.DateDebut ?? x.debut),
-    end: dateValue(x.dateFin ?? x.DateFin ?? x.fin)
+    start: dateValue(x.start ?? x.dateDebut ?? x.DateDebut ?? x.debut),
+    end: dateValue(x.end ?? x.dateFin ?? x.DateFin ?? x.fin)
   })).filter(x => x.start && x.end);
   const isoWeek = d => {
     const u = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -268,6 +268,68 @@
       }
     }
     return impacts;
+  };
+  const calculateEvents = (courses, calendar, impacts, start, end) => {
+    const excluded = /^(VIE DE CLASSE|CDI|EMI|PERMANENCE|DEVOIRS FAITS)(\b|$)/;
+    const lessonEvents = courses.filter(c => dateWithin(c.date, start, end) && !subjectKey(c.subject) && !excluded.test(normalize(c.subject)))
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.startMinute ?? -1) - (b.startMinute ?? -1));
+    const grouped = [];
+    for (const course of lessonEvents) {
+      const endMinute = course.startMinute == null ? null : course.startMinute + course.hours * 60;
+      const previous = grouped[grouped.length - 1];
+      if (previous && previous.date === course.date && previous.label === course.subject && previous.endMinute != null &&
+          course.startMinute != null && course.startMinute <= previous.endMinute) {
+        previous.endMinute = Math.max(previous.endMinute, endMinute);
+        previous.hours += course.hours;
+      } else grouped.push({ type: "course-event", date: course.date, label: course.subject, hours: course.hours,
+        startMinute: course.startMinute, endMinute });
+    }
+    const vacations = calendar.filter(x => /vacance/i.test(x.label));
+    const insideVacation = key => vacations.some(v => v.start <= key && v.end >= key);
+    for (const event of grouped) {
+      const canceledCourses = courses.filter(course => course.date === event.date && course.canceled &&
+        event.startMinute != null && event.endMinute != null && course.startMinute != null &&
+        course.startMinute < event.endMinute && course.startMinute + course.hours * 60 > event.startMinute);
+      const date = dateObj(event.date), parity = isoWeek(date) % 2;
+      const comparable = courses.filter(c => {
+        if (!c.date || c.date === event.date || Math.abs(dayDifference(c.date, event.date)) > 42 || c.canceled || insideVacation(c.date)) return false;
+        const other = dateObj(c.date);
+        if (other.getDay() !== date.getDay() || isoWeek(other) % 2 !== parity ||
+            calendar.some(h => !/vacance/i.test(h.label) && h.start <= c.date && h.end >= c.date)) return false;
+        if (event.startMinute == null || event.endMinute == null || c.startMinute == null) return false;
+        return c.startMinute < event.endMinute && c.startMinute + c.hours * 60 > event.startMinute;
+      });
+      const observed = [...new Set(comparable.map(c => c.date))];
+      const groupsByCourse = new Map();
+      for (const course of comparable) {
+        const signature = normalize(course.subject) + "|" + course.slot + "|" + course.hours;
+        const match = groupsByCourse.get(signature) || { course, dates: new Set() };
+        match.dates.add(course.date);
+        groupsByCourse.set(signature, match);
+      }
+      const threshold = Math.floor(observed.length / 2) + 1;
+      const usualSubjects = [...new Set([...groupsByCourse.values()]
+        .filter(group => group.dates.size >= threshold).map(group => group.course.subject))]
+        .sort((a, b) => a.localeCompare(b, "fr"));
+      event.replacedSubjects = [...new Set(canceledCourses.map(course => course.subject))]
+        .sort((a, b) => a.localeCompare(b, "fr"));
+      if (!event.replacedSubjects.length) event.replacedSubjects = usualSubjects;
+      event.referenceDates = observed.sort();
+      event.canceledSubjects = [...new Set(canceledCourses.map(course => course.subject))];
+    }
+    const impactByDay = new Map(impacts.map(x => [x.date, x]));
+    const calendarEvents = [];
+    for (const event of holidayEvents(calendar).filter(x => !/vacance/i.test(x.label))) {
+      for (let date = dateObj(event.start); localDate(date) <= event.end; date.setDate(date.getDate() + 1)) {
+        const key = localDate(date);
+        if (date.getDay() === 0 || date.getDay() === 6 || !dateWithin(key, start, end)) continue;
+        const impact = impactByDay.get(key);
+        calendarEvents.push({ ...(impact || { date: key, hours: null, bySubject: {}, referenceDates: [], confidence: "" }),
+          estimated: !!impact, type: "calendar-event", label: event.label });
+      }
+    }
+    return [...calendarEvents, ...grouped]
+      .sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label, "fr"));
   };
   const setError = message => {
     const box = $("#error-message");
@@ -363,13 +425,12 @@
   };
   const currentHolidayImpacts = courses => calculateHolidayImpacts(courses, state.calendar, $("#filter-start").value, $("#filter-end").value);
   const currentWeeks = () => buildWeeks($("#filter-start").value, $("#filter-end").value, state.calendar);
-  const replacementTotals = rows => ({
-    covered: rows.filter(x => x.covered).reduce((n, x) => n + x.hours, 0),
-    uncovered: rows.filter(x => !x.covered).reduce((n, x) => n + x.hours, 0)
-  });
   const renderStats = () => {
-    const courses = filteredCourses(), scheduleCandidates = filteredCourses(false), homework = filteredHomework(), replacements = filtered(state.rows.replacements);
+    const courses = filteredCourses(), scheduleCandidates = filteredCourses(false), homework = filteredHomework();
     const weeks = currentWeeks(), impacts = currentHolidayImpacts(state.rows.courses);
+    const events = calculateEvents(state.rows.courses, state.calendar,
+      impacts.filter(x => weeks.some(w => x.date >= w.start && x.date <= w.end)),
+      $("#filter-start").value, $("#filter-end").value);
     $("#calendar-warning").hidden = state.calendarAvailable;
     const theory = { ...baseline };
     for (const k of Object.keys(baseline)) theory[k] = baseline[k] * weeks.length;
@@ -400,7 +461,6 @@
     }
     for (const row of Object.values(perSubject)) if (row.key) row.theory = theory[row.key] || 0;
     const unassured = Object.values(perSubject).reduce((sum, row) => sum + Math.max(0, row.canceled - row.recovered), 0);
-    const replacementHours = { ...replacementTotals(replacements), recovery: recovered, recoveryCount: courses.filter(c => c.recovered).length };
     const nextDay = homework.filter(x => x.delay === 1).length;
     const selectedSubjects = selectedValues("#filter-subject"), selectedKeys = [...new Set(selectedSubjects.map(subjectKey).filter(Boolean))];
     const program = $("#filter-program").value;
@@ -423,11 +483,7 @@
     const validDelays = homework.map(x => x.delay).filter(Number.isFinite);
     const avg = validDelays.length ? validDelays.reduce((a, b) => a + b, 0) / validDelays.length : null;
     $("#homework-delay-note").textContent = "Délai moyen attribution → échéance : " + (avg == null ? "indisponible" : delayText(+avg.toFixed(1))) + ".";
-    $("#holiday-summary").innerHTML = renderHolidayList(impacts.filter(x => weeks.some(w => x.date >= w.start && x.date <= w.end)));
-    $("#replacement-summary").innerHTML =
-      '<div class="replacement-metric covered"><strong>' + hoursText(replacementHours.covered) + '</strong><span>cours remplacés / assurés</span></div>' +
-      '<div class="replacement-metric uncovered"><strong>' + hoursText(replacementHours.uncovered) + '</strong><span>cours non assurés</span></div>' +
-      '<button type="button" class="replacement-metric recovery recovery-link" data-course-recovered="true"><strong>' + hoursText(replacementHours.recovery) + '</strong><span>heures replanifiées (' + replacementHours.recoveryCount + ')</span></button>';
+    $("#holiday-summary").innerHTML = renderHolidayList(events);
   };
   const renderSubjectChart = (actual, theory) => {
     const selectedSubjects = selectedValues("#filter-subject");
@@ -518,13 +574,26 @@
       (counts[day] / max * 100) + '%"></div></div><span class="weekday-count">' + counts[day] + '</span></div>').join("");
   };
   const renderHolidayList = impacts => {
-    if (!state.calendarAvailable) return '<p class="holiday-empty">Calendrier scolaire absent : impact non calculable.</p>';
-    if (!impacts.length) return '<p class="holiday-empty">Aucun jour férié sur une semaine complète comparable dans cette période.</p>';
-    return impacts.map(x => '<div class="holiday-item"><span class="holiday-date">' + formatDate(x.date) +
-      '</span><span class="holiday-name">' + escapeHtml(x.label) + '<span class="secondary">' + escapeHtml(x.confidence) + '</span></span>' +
-      '<strong class="holiday-hours">' + hoursText(x.hours) + '</strong></div>' +
-      '<p class="chart-note">' + Object.entries(x.bySubject).map(([s, h]) => escapeHtml(s) + ' ' + hoursText(h)).join(' · ') +
-      (x.referenceDates.length ? ' · Références : ' + x.referenceDates.map(formatDate).join(", ") : "") + '</p>').join("");
+    if (!impacts.length) return '<p class="holiday-empty">Aucun événement sur cette période.</p>';
+    return impacts.map(x => {
+      if (x.type === "course-event") {
+        const time = minute => minute == null ? "" : String(Math.floor(minute / 60)).padStart(2, "0") + " h " + String(minute % 60).padStart(2, "0");
+        const span = x.startMinute == null ? "" : time(x.startMinute) + (x.endMinute == null ? "" : "–" + time(x.endMinute));
+        const references = x.canceledSubjects.length
+          ? "Cours annulés correspondants : " + x.canceledSubjects.join(", ")
+          : x.referenceDates.length ? "Dates de référence : " + x.referenceDates.map(formatDate).join(", ") : "Aucune date de référence comparable";
+        const replaced = x.replacedSubjects.length ? "Matières habituelles : " + x.replacedSubjects.join(", ") : "Aucune matière habituelle identifiée";
+        const hoverText = x.canceledSubjects.length ? references : replaced + " · " + references;
+        return '<div class="holiday-item" title="' + escapeHtml(hoverText) + '"><span class="holiday-date">' + formatDate(x.date) +
+          (span ? '<span class="secondary">' + escapeHtml(span) + '</span>' : '') + '</span><span class="holiday-name"><span>' + escapeHtml(x.label) + '</span><span class="secondary">' + escapeHtml(x.replacedSubjects.length ? "Remplace : " + x.replacedSubjects.join(", ") : "Matières habituelles non identifiées") + '</span></span><strong class="holiday-hours">' + hoursText(x.hours) + '</strong></div>';
+      }
+      const replacedSubjects = Object.keys(x.bySubject || {});
+      const references = x.referenceDates?.length ? "Références : " + x.referenceDates.map(formatDate).join(", ") : "Aucune date de référence comparable";
+      const replaced = replacedSubjects.length ? "Matières habituelles : " + replacedSubjects.join(", ") : "Aucune matière habituelle identifiée";
+      return '<div class="holiday-item" title="' + escapeHtml(replaced + " · " + references) + '"><span class="holiday-date">' + formatDate(x.date) +
+        '</span><span class="holiday-name"><span>' + escapeHtml(x.label) + '</span><span class="secondary">' + escapeHtml(x.estimated && replacedSubjects.length ? "Remplace : " + replacedSubjects.join(", ") : x.confidence || "Matières habituelles non identifiées") + '</span></span>' +
+        '<strong class="holiday-hours">' + (x.estimated ? hoursText(x.hours) : "—") + '</strong></div>';
+    }).join("");
   };
   const renderCoursesTable = () => {
     const rows = sorted(filteredCourses(), "courses");
@@ -532,9 +601,10 @@
     $("#courses-body").innerHTML = rows.length ? rows.map(c => {
       const related = state.rows.replacements.filter(r => r.date === c.date && subjectId(r.subject) === subjectId(c.subject));
       const replacementLabel = related.length ? related.map(r => r.covered ? "Remplacé" : "Non assuré").join(", ") : "—";
-      return '<tr><td>' + formatDate(c.date) + '</td><td><strong>' + escapeHtml(c.subject) + '</strong>' +
+      const time = c.startMinute == null ? "Horaire inconnu" : String(Math.floor(c.startMinute / 60)).padStart(2, "0") + ":" + String(c.startMinute % 60).padStart(2, "0");
+      return '<tr><td>' + formatDate(c.date) + '<span class="secondary">' + time + '</span></td><td>' +
+        hoursText(c.hours) + '</td><td><strong>' + escapeHtml(c.subject) + '</strong>' +
         (c.room ? '<span class="secondary">' + escapeHtml(c.room) + '</span>' : "") + '</td><td>' +
-        (c.startTime ? escapeHtml(c.startTime) : "Horaire inconnu") + '<span class="secondary">' + hoursText(c.hours) + '</span></td><td>' +
         escapeHtml(c.teacher || "—") + '</td><td><span class="pill ' + (c.canceled ? "bad" : "good") + '">' +
         escapeHtml(c.status) + '</span></td><td>' + escapeHtml(replacementLabel) + '</td></tr>';
     }).join("") : '<tr><td colspan="6" class="empty-row">Aucun cours pour ces filtres.</td></tr>';
@@ -579,6 +649,22 @@
   zone.addEventListener("drop", e => loadFile(e.dataTransfer?.files?.[0]));
   for (const event of ["dragenter", "dragover"]) document.addEventListener(event, e => { if ([...(e.dataTransfer?.types || [])].includes("Files")) e.preventDefault(); });
   $("#filter-start").addEventListener("change", render);
+  $("#filter-toggle").addEventListener("click", () => {
+    const sidebar = $("#filter-sidebar"), narrow = matchMedia("(max-width: 960px)").matches;
+    const stateClass = narrow ? "is-open" : "is-collapsed";
+    const opened = !sidebar.classList.contains(stateClass);
+    sidebar.classList.toggle(stateClass, opened);
+    $("#filter-toggle").setAttribute("aria-expanded", String(opened));
+    $("#filter-toggle").setAttribute("aria-label", opened ? "Réduire les filtres" : "Ouvrir les filtres");
+    $("#filter-toggle").title = opened ? "Réduire les filtres" : "Ouvrir les filtres";
+    $("#filter-toggle").textContent = opened ? "‹" : "›";
+  });
+  if (matchMedia("(max-width: 960px)").matches) {
+    $("#filter-toggle").setAttribute("aria-expanded", "false");
+    $("#filter-toggle").setAttribute("aria-label", "Ouvrir les filtres");
+    $("#filter-toggle").title = "Ouvrir les filtres";
+    $("#filter-toggle").textContent = "›";
+  }
   $("#filter-end").addEventListener("change", render);
   $("#filter-program").addEventListener("change", render);
   $("#filter-subject").addEventListener("change", render);
@@ -601,9 +687,6 @@
   $("#subject-chart").addEventListener("click", e => {
     const link = e.target.closest("[data-course-subject]");
     if (link) openCourseStats(link.dataset.courseSubject, link.dataset.courseExceptions === "true" ? "exceptions" : link.dataset.courseRecovered === "true" ? "recovered" : link.dataset.courseAssured === "true" ? "assured" : "all");
-  });
-  $("#replacement-summary").addEventListener("click", e => {
-    if (e.target.closest("[data-course-recovered]")) openCourseStats(null, "recovered");
   });
   $("#kpi-hours").addEventListener("click", () => {
     openCourseStats(null, "assured");
