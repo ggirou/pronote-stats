@@ -310,6 +310,8 @@
         state.school = meta.etablissement || meta.school || "";
         $("#error-message").hidden = true;
         $("#dashboard").hidden = false;
+        $("#drop-zone").classList.add("has-file");
+        $(".bookmarklet-guide").open = false;
         setFileName(file.name);
         initializeFilters();
         render();
@@ -628,4 +630,40 @@
     $$(".tab").forEach(x => x.classList.toggle("active", x === tab));
     $$(".view").forEach(x => x.classList.toggle("active", x.id === "view-" + tab.dataset.view));
   }));
+  const bookmarkletLink = $("#bookmarklet-link");
+  const mobileBookmarkletCode = $("#bookmarklet-code");
+  const sourceScript = document.createElement("script");
+  sourceScript.src = new URL("pronote-extracteur-console.js", document.baseURI).href;
+  sourceScript.onload = () => {
+    if (typeof window.extractPronoteData !== "function") {
+      bookmarkletLink.textContent = "Script d’export introuvable";
+      bookmarkletLink.setAttribute("aria-disabled", "true");
+      return;
+    }
+    const bookmarklet = "javascript:(" + window.extractPronoteData.toString() + ")()";
+    bookmarkletLink.setAttribute("href", bookmarklet);
+    bookmarkletLink.textContent = "Exporter l’année scolaire";
+    bookmarkletLink.removeAttribute("aria-disabled");
+    mobileBookmarkletCode.value = bookmarklet;
+  };
+  sourceScript.onerror = () => {
+    bookmarkletLink.textContent = "Script d’export introuvable";
+    bookmarkletLink.setAttribute("aria-disabled", "true");
+    $("#bookmarklet-load-error").hidden = false;
+  };
+  document.head.appendChild(sourceScript);
+  bookmarkletLink.addEventListener("click", event => {
+    event.preventDefault();
+    toast("Ajoutez ce lien aux favoris, puis cliquez dessus depuis Pronote.");
+  });
+  $("#copy-bookmarklet").addEventListener("click", async () => {
+    mobileBookmarkletCode.focus();
+    mobileBookmarkletCode.select();
+    try {
+      await navigator.clipboard.writeText(mobileBookmarkletCode.value);
+      toast("Code copié. Collez-le dans l’adresse du favori sur mobile.");
+    } catch {
+      toast("Code sélectionné : utilisez Copier dans le menu du navigateur.");
+    }
+  });
 })();

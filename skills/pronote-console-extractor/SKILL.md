@@ -6,8 +6,8 @@ description: Maintain the raw Pronote console extractor and its local statistics
 # Pronote extractor and local dashboard
 
 ## Architecture
-- pronote-extracteur-console.js is pasted into the authenticated Pronote tab. It defines window.extractPronoteData without calling it; invocation is explicit: await window.extractPronoteData().
-- The extractor makes three consultation requests sequentially and downloads a JSON containing request metadata, raw timetable/replacement/homework responses, and the school-calendar payload. It does not filter records or calculate statistics.
+- pronote-extracteur-console.js is loaded dynamically by the dashboard and defines window.extractPronoteData. It invokes the function only when loaded on an authenticated Pronote page. The dashboard builds its bookmarklet from that function's source; keep both files in the same folder.
+- The extractor uses the full school-year boundaries supplied by Pronote without asking for dates. It makes three consultation requests sequentially and downloads a JSON containing request metadata, raw timetable/replacement/homework responses, and the school-calendar payload. It does not filter records or calculate statistics.
 - dashboard.html, dashboard.css, and dashboard.js form a dependency-free local dashboard. The user opens dashboard.html and selects the downloaded JSON. All calculations run in the page; no data is sent to a server.
 - dashboard.js accepts the current raw-extraction schema and the earlier schema with donneesBrutes arrays. Keep compatibility when practical.
 
@@ -34,5 +34,6 @@ description: Maintain the raw Pronote console extractor and its local statistics
 
 ## Data handling and live tests
 - Preserve unknown response fields in the raw export. Remove only app-internal non-JSON structures and authentication secrets required to serialize safely.
+- When changing the extractor, keep the dashboard-generated bookmarklet synchronized with window.extractPronoteData; it is built from the dynamically loaded function source, with no embedded copy or Base64 payload.
 - Session IDs, no values, resource IDs, cookies, names, and school data are sensitive. Do not store actual exports or live response payloads in the repository.
 - An older multi-request script was followed by logout (cause unknown). Requests must remain sequential and opt-in. Never run a live account test unless the user explicitly asks in the current turn; no automatic test on load, no parallel calls, no retries.

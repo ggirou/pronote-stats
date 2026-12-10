@@ -1,23 +1,16 @@
-/* Pronote - extraction des reponses brutes
-   A coller dans la console Pronote authentifiee, puis lancer:
-   await window.extractPronoteData()
+/* Pronote - extraction brute de toute l'annee scolaire.
+   A coller dans la console d'une page Pronote authentifiee. L'extraction demarre
+   immediatement, comme avec le bookmarklet du tableau de bord.
    Les statistiques sont calculees dans dashboard.js.
 */
 window.extractPronoteData = async function extractPronoteData() {
   "use strict";
-  const VERSION = "2.0.0";
+  const VERSION = "3.0.0";
   const REPLACEMENTS_TABLEAU = 119;
   const pad = n => String(n).padStart(2, "0");
   const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
   const dmy = d => pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear();
   const shift = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-  const parseInput = s => {
-    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(s || "").trim());
-    if (!m) throw Error("Date invalide (format attendu JJ/MM/AAAA).");
-    const d = new Date(+m[3], +m[2] - 1, +m[1], 12);
-    if (dmy(d) !== String(s).trim()) throw Error("Date invalide : " + s);
-    return d;
-  };
   const clean = (v, seen = new WeakSet(), depth = 0) => {
     if (v == null || ["string", "number", "boolean"].includes(typeof v)) return v;
     if (typeof v === "function" || typeof v === "symbol") return undefined;
@@ -59,15 +52,8 @@ window.extractPronoteData = async function extractPronoteData() {
     }
     const schoolStart = new Date(GParametres.PremiereDate);
     const schoolEnd = new Date(GParametres.DerniereDate);
-    const today = new Date();
-    const defaultEnd = today > schoolEnd ? schoolEnd : (today < schoolStart ? schoolStart : today);
-    const start = parseInput(prompt("Date de debut incluse (JJ/MM/AAAA)", dmy(schoolStart)));
-    const end = parseInput(prompt("Date de fin incluse (JJ/MM/AAAA)", dmy(defaultEnd)));
-    if (end < start) throw Error("La date de fin precede la date de debut.");
-    if (start < new Date(schoolStart.getFullYear(), schoolStart.getMonth(), schoolStart.getDate()) ||
-        end > new Date(schoolEnd.getFullYear(), schoolEnd.getMonth(), schoolEnd.getDate(), 23, 59, 59)) {
-      throw Error("Choisissez une periode situee dans l'annee scolaire Pronote.");
-    }
+    const start = new Date(schoolStart.getFullYear(), schoolStart.getMonth(), schoolStart.getDate(), 12);
+    const end = new Date(schoolEnd.getFullYear(), schoolEnd.getMonth(), schoolEnd.getDate(), 12);
     const firstCycle = IE.Cycles.cycleDeLaDate(start);
     const lastCycle = IE.Cycles.cycleDeLaDate(end);
     if (!firstCycle || !lastCycle) throw Error("Pronote n'a pas associe les dates aux cycles scolaires.");
@@ -140,4 +126,8 @@ window.extractPronoteData = async function extractPronoteData() {
     alert("Extraction Pronote interrompue : " + (error?.message || error));
   }
 };
-console.info("[Pronote] Extracteur charge sans requete. Lancez await window.extractPronoteData() pour demarrer.");
+if (/index-education\.net\/pronote\//i.test(location.href)) {
+  window.extractPronoteData();
+} else {
+  console.info("[Pronote] Extracteur charge. Il demarrera sur une page Pronote authentifiee.");
+}

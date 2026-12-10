@@ -9,7 +9,7 @@ The authenticated Firefox page exposes require, GParametres, GEtatUtilisateur, a
 - Calendar: GParametres.listeJoursFeries.ListeElements has labels and date spans, including vacation periods. Convert ISO timestamps to local dates. Exclude vacation spans from holiday calculations.
 
 ## Data and analysis
-- The console extractor asks for inclusive dates, requests EDT context up to six weeks around the selected period, queries replacements/homework by cycles, then exports the three unfiltered response payloads and calendar as JSON. Context weeks support alternating-week holiday analysis.
+- The extractor takes inclusive dates from the full school-year boundaries supplied by Pronote, requests EDT context up to six weeks around that year, queries replacements/homework by cycles, then exports the three unfiltered response payloads and calendar as JSON. Context weeks support alternating-week holiday analysis.
 - Statistics now belong only in the local dashboard. It filters raw records by the selected dates and uses complete Monday-Friday weeks outside vacation for the theoretical baseline.
 - Holiday impact is based on the normal timetable for the same weekday and cycle parity; the dashboard shows the example dates and confidence.
 - The dashboard supports the new rawResponses format and previous donneesBrutes exports. It displays KPI cards and charts first, followed by filterable course, homework, and replacement tables.
