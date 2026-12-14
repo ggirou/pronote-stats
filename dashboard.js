@@ -106,7 +106,9 @@
         ? state.rows.replacements.some(r => r.date === row.date && subjectId(r.subject) === subjectId(row.subject)) ? 1 : 0
         : key === "startTime" && table === "courses" ? row.startMinute : row[key];
       const av = value(a) ?? "", bv = value(b) ?? "";
-      return (typeof av === "number" && typeof bv === "number" ? av - bv : String(av).localeCompare(String(bv), "fr", { numeric: true, sensitivity: "base" })) * direction;
+      const result = (typeof av === "number" && typeof bv === "number" ? av - bv : String(av).localeCompare(String(bv), "fr", { numeric: true, sensitivity: "base" })) * direction;
+      if (result || table !== "courses" || key !== "date") return result;
+      return ((a.startMinute ?? Number.MAX_SAFE_INTEGER) - (b.startMinute ?? Number.MAX_SAFE_INTEGER)) * direction;
     });
   };
   const isCanceled = c => bool(c?.estAnnule ?? c?.annule) || /annul|prof\.?\s*absent|enseignant absent/i.test(String(c?.Statut?.Libelle || c?.Statut || c?.statut || ""));
@@ -271,23 +273,28 @@
   };
   const calculateEvents = (courses, calendar, impacts, start, end) => {
     const excluded = /^(VIE DE CLASSE|CDI|EMI|PERMANENCE|DEVOIRS FAITS)(\b|$)/;
-    const lessonEvents = courses.filter(c => dateWithin(c.date, start, end) && !subjectKey(c.subject) && !excluded.test(normalize(c.subject)))
+    const isEducationalOuting = course => normalize(course.status) === "SORTIE PEDAGOGIQUE";
+    const lessonEvents = courses.filter(c => dateWithin(c.date, start, end) &&
+      (isEducationalOuting(c) || (!subjectKey(c.subject) && !excluded.test(normalize(c.subject)))))
       .sort((a, b) => a.date.localeCompare(b.date) || (a.startMinute ?? -1) - (b.startMinute ?? -1));
     const grouped = [];
     for (const course of lessonEvents) {
       const endMinute = course.startMinute == null ? null : course.startMinute + course.hours * 60;
       const previous = grouped[grouped.length - 1];
-      if (previous && previous.date === course.date && previous.label === course.subject && previous.endMinute != null &&
+      const label = isEducationalOuting(course) ? "Sortie pédagogique" : course.subject;
+      if (previous && previous.date === course.date && previous.label === label && previous.endMinute != null &&
           course.startMinute != null && course.startMinute <= previous.endMinute) {
         previous.endMinute = Math.max(previous.endMinute, endMinute);
         previous.hours += course.hours;
-      } else grouped.push({ type: "course-event", date: course.date, label: course.subject, hours: course.hours,
-        startMinute: course.startMinute, endMinute });
+        if (isEducationalOuting(course)) previous.replacedSubjects.push(course.subject);
+      } else grouped.push({ type: "course-event", date: course.date, label, hours: course.hours,
+        startMinute: course.startMinute, endMinute, replacedSubjects: isEducationalOuting(course) ? [course.subject] : [],
+        educationalOuting: isEducationalOuting(course) });
     }
     const vacations = calendar.filter(x => /vacance/i.test(x.label));
     const insideVacation = key => vacations.some(v => v.start <= key && v.end >= key);
     for (const event of grouped) {
-      const canceledCourses = courses.filter(course => course.date === event.date && course.canceled &&
+      const canceledCourses = courses.filter(course => course.date === event.date && course.canceled && !isEducationalOuting(course) &&
         event.startMinute != null && event.endMinute != null && course.startMinute != null &&
         course.startMinute < event.endMinute && course.startMinute + course.hours * 60 > event.startMinute);
       const date = dateObj(event.date), parity = isoWeek(date) % 2;
@@ -311,7 +318,7 @@
       const usualSubjects = [...new Set([...groupsByCourse.values()]
         .filter(group => group.dates.size >= threshold).map(group => group.course.subject))]
         .sort((a, b) => a.localeCompare(b, "fr"));
-      event.replacedSubjects = [...new Set(canceledCourses.map(course => course.subject))]
+      event.replacedSubjects = [...new Set([...event.replacedSubjects, ...canceledCourses.map(course => course.subject)])]
         .sort((a, b) => a.localeCompare(b, "fr"));
       if (!event.replacedSubjects.length) event.replacedSubjects = usualSubjects;
       event.referenceDates = observed.sort();
