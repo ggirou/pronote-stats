@@ -1,6 +1,6 @@
 # Calculs du tableau de bord
 
-Ce document décrit les critères appliqués localement par `dashboard.js`. Le fichier JSON sélectionné reste lu dans le navigateur; les calculs ci-dessous ne modifient ni n'enregistrent l'export.
+Ce document décrit les critères appliqués localement par `dashboard-data.js`, `dashboard-calculations.js` et `dashboard.js`. Le fichier JSON sélectionné reste lu dans le navigateur; les calculs ci-dessous ne modifient ni n'enregistrent l'export.
 
 ## Matières et cours AP
 
@@ -38,4 +38,3 @@ Les libellés sont nettoyés (espaces et entités HTML) puis normalisés sans te
 ## Filtres et valeur par défaut
 
 Les résumés et graphiques concernés respectent les dates, le programme (officiel/hors programme/toutes matières), les matières, les statuts EDT et la recherche. À l'ouverture d'un export et à la réinitialisation des filtres, la date de fin est le vendredi le plus récent (aujourd'hui si nous sommes vendredi); la date de début reste celle de l'export.
-
